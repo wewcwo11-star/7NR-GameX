@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, orientation=landscape">
+  <title>7NR | معركة العناصر</title>
+  <style>
+    :root { --accent: #e67e22; }
+    body { margin:0; background:linear-gradient(145deg, #0f2e1a, #1a472a); font-family:'Segoe UI', Tahoma; color:white; display:flex; height:100vh; overflow:hidden; }
+    #app { width:100%; height:100vh; display:flex; background:#ecf0f1; overflow:hidden; }
+    .sidebar { width:250px; background:#1b4332; padding:20px; display:flex; flex-direction:column; gap:12px; text-align:center; color:white; overflow-y:auto; }
+    .main { flex:1; padding:25px; overflow-y:auto; color:#2c3e50; }
+    .btn { background:var(--accent); color:white; border:none; padding:10px; border-radius:12px; cursor:pointer; font-weight:bold; margin:4px; }
+    .card { width:70px; height:100px; background:#2c3e50; border:2px solid var(--accent); border-radius:14px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; font-size:2em; margin:5px; cursor:pointer; color:white; transition:0.1s; box-shadow:0 4px 0 #1a252f; }
+    .card:active { transform:translateY(3px); box-shadow:0 1px 0 #1a252f; }
+    .card-name { font-size:0.5em; font-weight:bold; }
+    #privacy { position:fixed; top:0; left:0; width:100%; height:100%; background:black; z-index:999; display:none; align-items:center; justify-content:center; flex-direction:column; color:white; }
+    .winner-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:1001; display:none; align-items:center; justify-content:center; flex-direction:column; color:white; font-size:1.5rem; }
+    .score-item { display:inline-block; background:rgba(0,0,0,0.1); padding:5px 12px; border-radius:16px; margin:2px; }
+    #datetime { font-size:0.8rem; margin-bottom:10px; }
+    .rainbow-text { font-size: 0.8rem; font-weight: bold; background: linear-gradient(to right, red, orange, yellow, green, blue, indigo, violet); -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbow 3s ease-in-out infinite; background-size: 200% 100%; }
+    @keyframes rainbow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    .founder-badge { background: black; color: gold; font-weight: bold; padding: 2px 8px; border-radius: 12px; }
+    .firstplayer-badge { background: black; color: #ffd700; font-weight: bold; padding: 2px 8px; border-radius: 12px; }
+    .special-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; display:none; align-items:center; justify-content:center; font-size:2rem; color:gold; font-weight:bold; text-align:center; animation: fadeIn 1s; }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="sidebar">
+    <h2>7NR</h2>
+    <p><span class="rainbow-text">المبرمج والمصمم</span><br><span class="rainbow-text">Mohamed Alaa Khalifa (M.A.K)</span></p>
+    <div id="datetime">--</div>
+    <button class="btn" onclick="showGuide()">📖 طريقة اللعب</button>
+    <button class="btn" style="background:#f1c40f; color:black;" onclick="restartTurn()">🔄 إعادة الدور</button>
+  </div>
+  <div class="main">
+    <div id="setup-screen">
+      <h2>الإعدادات</h2>
+      <label>عدد اللاعبين (2-10):</label>
+      <input type="number" id="playerCount" min="2" max="10" value="2" onchange="renderNameInputs()"><br><br>
+      <div id="nameInputs"></div>
+      <label>🏆 الجولات للفوز:</label>
+      <input type="number" id="targetScore" value="5" min="1" max="20"><br><br>
+      <label>👥 الوضع:</label>
+      <select id="teamMode">
+        <option value="none">بدون فرق</option>
+        <option value="2v2">2 ضد 2</option>
+        <option value="custom">مخصص</option>
+        <option value="tournament">🏆 بطولة</option>
+      </select>
+      <div id="customTeam" style="display:none; margin-top:5px;">
+        فريق أ: <input type="number" id="teamA" value="2" min="1" max="5">
+        فريق ب: <input type="number" id="teamB" value="2" min="1" max="5">
+      </div>
+      <br><br>
+      <button class="btn" onclick="startBattle()">🚀 ابدأ</button>
+    </div>
+    <div id="battle-screen" style="display:none;">
+      <div id="scoreBoard" style="text-align:center; margin-bottom:15px;"></div>
+      <h3>الدور: <span id="turnName" style="font-weight:bold;"></span> <button class="btn" style="padding:2px 8px; font-size:0.7rem;" onclick="changePlayerName()">✏️</button></h3>
+      <p>🃏 عدد الأوراق المتبقية: <span id="handCount">7</span></p>
+      <div id="diceArea" style="font-size:3em;">🎲</div>
+      <button class="btn" id="rollBtn" onclick="rollDice()">ارمي النرد</button>
+      <div id="hand" style="margin-top:20px;"></div>
+      <button class="btn" style="background:#c0392b; margin-top:15px;" onclick="exitToMenu()">🚪 الخروج للرئيسية</button>
+    </div>
+  </div>
+</div>
+
+<div class="special-overlay" id="specialOverlay"></div>
+
+<div id="privacy">
+  <h2>📱 سلم الهاتف لـ <span id="privacyName"></span></h2>
+  <button class="btn" onclick="hidePrivacy()">تم ✓</button>
+</div>
+<div id="winnerOverlay" class="winner-overlay">
+  <h2>🏆 انتهت المباراة 🏆</h2>
+  <div id="finalRanking" style="margin:20px; text-align:center;"></div>
+  <p style="color:#f1c40f;">ملاحظة: انتهت الجولة</p>
+  <button class="btn" onclick="closeWinner()">🔙 الخروج للرئيسية</button>
+</div>
+
+<script>
+  const ELEMENTS = ['🔥','💧','🌍','💨','⚡'];
+  const ELEMENT_NAMES = { '🔥': 'نار', '💧': 'ماء', '🌍': 'تراب', '💨': 'هواء', '⚡': 'كهرباء' };
+  let game = { players: [], current: 0, target: 5, teamMode: 'none', battle: { phase: 'roll' } };
+
+  function updateDateTime() {
+    const now = new Date();
+    document.getElementById('datetime').innerHTML = `⏰ ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  setInterval(updateDateTime, 1000); updateDateTime();
+
+  let audioCtx = null;
+  function playSound(type) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      let f = 440, d = 0.1;
+      if (type === 'dice') { f = 660; d = 0.2; } else if (type === 'win') { f = 880; d = 0.3; } else if (type === 'special') { f = 1100; d = 0.5; }
+      o.frequency.value = f; g.gain.value = 0.05; o.start(); g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d);
+    } catch (e) {}
+  }
+
+  function renderNameInputs() {
+    const count = document.getElementById('playerCount').value;
+    const container = document.getElementById('nameInputs');
+    container.innerHTML = '';
+    for(let i=0; i<count; i++) {
+      container.innerHTML += `<input placeholder="لاعب ${i+1}" id="pname${i}" value="لاعب ${i+1}"><br>`;
+    }
+  }
+  document.getElementById('teamMode').onchange = function() {
+    document.getElementById('customTeam').style.display = this.value === 'custom' ? 'block' : 'none';
+  };
+  renderNameInputs();
+
+  function showSpecialOverlay(msg) {
+    const ov = document.getElementById('specialOverlay');
+    ov.innerHTML = msg;
+    ov.style.display = 'flex';
+    playSound('special');
+    setTimeout(() => { ov.style.display = 'none'; }, 3000);
+  }
+
+  function startBattle() {
+    const count = parseInt(document.getElementById('playerCount').value);
+    const teamMode = document.getElementById('teamMode').value;
+    if (teamMode === '2v2' && count < 4) { alert("❌ وضع 2 ضد 2 يحتاج 4 لاعبين على الأقل!"); return; }
+    game.players = [];
+    let founderIn = false, firstPlayerIn = false;
+    for(let i=0; i<count; i++) {
+      let rawName = document.getElementById('pname'+i)?.value || ('لاعب '+(i+1));
+      let finalName = rawName;
+      if(rawName === 'MOHAMED-FOUNDER-7NR') { finalName = '⚜️ المؤسس'; founderIn = true; }
+      else if(rawName === 'First Player 10') { finalName = '🥇 First Player'; firstPlayerIn = true; }
+      let team = 'none';
+      if (teamMode !== 'none' && teamMode !== 'tournament') {
+          const half = Math.ceil(count / 2);
+          team = i < half ? 'A' : 'B';
+      }
+      game.players.push({ name: finalName, score: 0, hand: [], selected: null, team: team, isFounder: finalName.includes('المؤسس'), isFirstPlayer: finalName.includes('First Player') });
+    }
+    if (founderIn && firstPlayerIn) {
+        setTimeout(() => showSpecialOverlay("⚜️🥇 المؤسس وصديقه <br> دخلا المعركة! 🥇⚜️"), 500);
+    } else if (founderIn) {
+        setTimeout(() => showSpecialOverlay("⚜️ المؤسس <br> دخل المعركة!"), 500);
+    } else if (firstPlayerIn) {
+        setTimeout(() => showSpecialOverlay("🥇 صديق المؤسس <br> دخل المعركة!"), 500);
+    }
+    game.target = parseInt(document.getElementById('targetScore').value);
+    game.teamMode = teamMode;
+    game.current = 0;
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('battle-screen').style.display = 'block';
+    updateUI();
+    showPrivacy(game.players[0].name); // --- الخصوصية للاعب الأول ---
+  }
+
+  function updateUI() {
+    document.getElementById('turnName').innerText = game.players[game.current].name;
+    const sb = document.getElementById('scoreBoard');
+    sb.innerHTML = game.players.map(p => {
+        let style = '';
+        if (p.isFounder) style = 'background:black; color:gold; font-weight:bold;';
+        else if (p.isFirstPlayer) style = 'background:black; color:#ffd700; font-weight:bold;';
+        return `<span class="score-item" style="${style}">${p.name} (${p.team === 'A' ? 'أ' : p.team === 'B' ? 'ب' : '-'}): 🏆${p.score}</span>`;
+    }).join(' ');
+  }
+
+  function startTurn() {
+    if (game.players.length === 0) return;
+    document.getElementById('diceArea').innerText = '🎲';
+    document.getElementById('hand').innerHTML = '';
+    document.getElementById('rollBtn').disabled = false;
+    document.getElementById('handCount').innerText = '7';
+    updateUI();
+  }
+
+  function rollDice() {
+    const dice = Math.floor(Math.random()*6)+1;
+    document.getElementById('diceArea').innerText = '🎲 '+dice;
+    document.getElementById('rollBtn').disabled = true;
+    playSound('dice');
+    const p = game.players[game.current];
+    p.hand = [];
+    for(let i=0; i<7; i++) p.hand.push(ELEMENTS[Math.floor(Math.random()*ELEMENTS.length)]);
+    p.hand.splice(0, dice);
+    document.getElementById('handCount').innerText = p.hand.length;
+    const handDiv = document.getElementById('hand'); handDiv.innerHTML = '';
+    if (p.hand.length === 0) {
+        handDiv.innerHTML = '<p>لا توجد أوراق! انتظر الجولة القادمة.</p>';
+        return;
+    }
+    p.hand.forEach((el, idx) => {
+      const card = document.createElement('div'); card.className = 'card';
+      card.innerHTML = `${el}<span class="card-name">${ELEMENT_NAMES[el]}</span>`;
+      card.onclick = () => selectCard(idx); handDiv.appendChild(card);
+    });
+  }
+
+  function selectCard(idx) {
+    game.players[game.current].selected = game.players[game.current].hand[idx];
+    if(game.current < game.players.length - 1) {
+      game.current++;
+      showPrivacy(game.players[game.current].name);
+    } else {
+      resolveBattle();
+    }
+  }
+
+  function resolveBattle() {
+    let bestIndex = 0;
+    for(let i=1; i<game.players.length; i++) {
+      const a = game.players[bestIndex].selected;
+      const b = game.players[i].selected;
+      if(!a || !b) continue;
+      if(a === b) continue;
+      if((b==='🔥'&&a==='🌍')||(b==='🌍'&&a==='💧')||(b==='💧'&&a==='💨')||(b==='💨'&&a==='⚡')||(b==='⚡'&&a==='🔥')) {
+        bestIndex = i;
+      }
+    }
+    const winner = game.players[bestIndex];
+    if (game.teamMode !== 'none' && game.teamMode !== 'tournament' && winner.team !== 'none') {
+        game.players.forEach(p => { if (p.team === winner.team) p.score++; });
+    } else {
+        winner.score++;
+    }
+    playSound('win');
+    updateUI();
+    // --- 🏆 نظام البطولة ---
+    if (game.teamMode === 'tournament' && game.players.length > 1) {
+        let minScorePlayer = game.players[0];
+        game.players.forEach(p => { if (p.score < minScorePlayer.score) minScorePlayer = p; });
+        game.players = game.players.filter(p => p !== minScorePlayer);
+        alert(`🚫 ${minScorePlayer.name} خرج من البطولة!\n🔄 بداية المرحلة الجديدة`);
+        if (game.players.length === 1) { showWinnerScreen(); return; }
+        if (game.current >= game.players.length) game.current = 0;
+    }
+    const targetPlayer = (game.teamMode !== 'none' && game.teamMode !== 'tournament') ? game.players.find(p => p.team === winner.team && p.score >= game.target) : winner;
+    if (targetPlayer && targetPlayer.score >= game.target) {
+      showWinnerScreen();
+    } else {
+      game.current = 0;
+      showPrivacy(game.players[0].name); // --- عرض الخصوصية قبل بداية الجولة الجديدة ---
+    }
+  }
+
+  function showWinnerScreen() {
+    document.getElementById('finalRanking').innerHTML = `<p>🏆 البطل: ${game.players[0].name}</p>`;
+    document.getElementById('winnerOverlay').style.display = 'flex';
+  }
+
+  function changePlayerName() {
+    const newName = prompt('اسم جديد:', game.players[game.current].name);
+    if(newName) game.players[game.current].name = newName === 'MOHAMED-FOUNDER-7NR' ? '⚜️ المؤسس' : newName;
+    updateUI();
+  }
+
+  function restartTurn() {
+    if(confirm('⚠️ هل تريد إعادة الدور؟')) {
+      game.current = 0; game.players.forEach(p => p.selected = null);
+      startTurn();
+    }
+  }
+
+  function showPrivacy(name) { document.getElementById('privacyName').innerText = name; document.getElementById('privacy').style.display = 'flex'; }
+  function hidePrivacy() { document.getElementById('privacy').style.display = 'none'; startTurn(); }
+  function closeWinner() { document.getElementById('winnerOverlay').style.display = 'none'; location.reload(); }
+  function exitToMenu() { document.getElementById('battle-screen').style.display = 'none'; document.getElementById('setup-screen').style.display = 'block'; }
+  function showGuide() { alert("📖 طريقة اللعب:\n🎲 ارمي النرد.\n🃏 اختر ورقة.\n🔥 > 🌍 > 💧 > 💨 > ⚡ > 🔥\n🏆 البطولة: أقل لاعب نقاط يخرج."); }
+</script>
+</body>
+</html>
